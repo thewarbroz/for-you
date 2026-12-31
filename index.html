@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Forever my Madam jii</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: #0a0705; color: #f7ebd9;
+      font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+      overflow: hidden; touch-action: manipulation;
+    }
+
+    #vignette {
+      position: fixed; inset: 0; pointer-events: none; z-index: 4;
+      background:
+        radial-gradient(circle at 50% 42%, rgba(255, 180, 105, 0.16), transparent 56%),
+        radial-gradient(circle at 50% 50%, transparent 42%, rgba(0, 0, 0, 0.78) 100%);
+    }
+
+    #heroIntro {
+      position: fixed; inset: 0; z-index: 15; background: #0a0705;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 18px; padding: 24px;
+      transition: opacity 1.3s ease, transform 2.1s ease;
+    }
+    #heroIntro.fade-out { opacity: 0; transform: scale(1.7); pointer-events: none; }
+    #heroIntro img {
+      width: min(320px, 78vw); aspect-ratio: 3 / 4; object-fit: cover;
+      border-radius: 16px; filter: sepia(0.55) contrast(1.08);
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.9);
+    }
+
+    .serif-italic {
+      font-style: italic;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      text-shadow: 0 4px 20px rgba(0, 0, 0, 0.95);
+    }
+    #heroCaption { font-size: clamp(1.3rem, 5.2vw, 1.9rem); text-align: center; }
+
+    #hudTop {
+      position: fixed; top: 22px; left: 16px; right: 16px; z-index: 10;
+      text-align: center; pointer-events: none;
+    }
+    #liveCaption { font-size: clamp(1.15rem, 4.6vw, 1.6rem); }
+
+    #tapHint {
+      position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%);
+      z-index: 10; pointer-events: none;
+      background: rgba(18, 13, 10, 0.72);
+      border: 1px solid rgba(255, 228, 190, 0.25);
+      padding: 8px 16px; border-radius: 999px;
+      font-family: system-ui, sans-serif; font-size: 0.85rem; color: #f3e5d0;
+      opacity: 0; transition: opacity 0.6s ease;
+    }
+    #tapHint.show { opacity: 1; }
+
+    #hudBottom {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      z-index: 10; display: flex; gap: 10px;
+    }
+    button {
+      pointer-events: auto; background: rgba(255, 232, 196, 0.14);
+      border: 1px solid rgba(255, 232, 196, 0.35); color: #f7ebd9;
+      padding: 8px 15px; border-radius: 999px; font-size: 0.84rem;
+      backdrop-filter: blur(8px); cursor: pointer;
+    }
+
+    #modal {
+      position: fixed; inset: 0; z-index: 30; background: rgba(5, 3, 2, 0.88);
+      backdrop-filter: blur(10px); display: none; align-items: center;
+      justify-content: center; padding: 18px;
+    }
+    #modal.open { display: flex; }
+    .card {
+      width: min(420px, 94vw); max-height: 88vh;
+      display: flex; flex-direction: column;
+      background: #16100c; border: 1px solid rgba(255, 224, 178, 0.25);
+      border-radius: 18px; overflow: hidden; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.88);
+    }
+    .card img {
+      width: 100%; max-height: 46vh; object-fit: cover; display: block; flex-shrink: 0;
+    }
+    .card-body {
+      padding: 14px 16px 18px; overflow-y: auto;
+    }
+    .card-title { font-style: italic; font-size: 1.1rem; margin-bottom: 6px; }
+    .card-note {
+      font-family: system-ui, sans-serif; font-size: 0.92rem; color: #dfd0bc;
+      line-height: 1.5; white-space: pre-line;
+    }
+  </style>
+</head>
+<body>
+  <div id="vignette"></div>
+
+  <div id="heroIntro">
+    <img src="./photos/1.jpeg" alt="It started with one photo" />
+    <div id="heroCaption" class="serif-italic">It started with one photo</div>
+  </div>
+
+  <div id="hudTop">
+    <div id="liveCaption" class="serif-italic">Forever my Madam jii</div>
+  </div>
+
+  <div id="tapHint">Tap a photo to open it</div>
+
+  <div id="hudBottom">
+    <button id="replayBtn">Replay</button>
+    <button id="modeBtn">Orbit</button>
+  </div>
+
+  <div id="modal">
+    <div class="card">
+      <img id="mImg" src="" alt="" />
+      <div class="card-body">
+        <div class="card-title" id="mTitle"></div>
+        <div class="card-note" id="mNote"></div>
+        <div style="margin-top: 14px; text-align: right;"><button id="closeBtn">Close</button></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "https://unpkg.com/three@0.165.0/build/three.module.js";
+
+    const TOTAL_PHOTOS = 13;
+    const EXT = "jpeg";
+
+    const NOTES = {
+      1: {
+        title: "Memory #1",
+        note: "Forever the best photo of yours for me... The best perception of anyone jo mene apne mind me banaya tha aaj tak ki apni life me. Ekdam cute si, innocent si, seedhi sadhi si Madam jii ❤️"
+      },
+      2: {
+        title: "Memory #2",
+        note: "Isme apni halat dekho aur aaj dekho apne aap ko... kya halat bana li aapne khud ki, bas tension le-leke, mostly to faltu sa tension hi lete. Jaldi se aisi Anushka ban jao, mereko aisi patli si Madam jii nahi chahiye skeleton type."
+      },
+      3: {
+        title: "Memory #3",
+        note: "Probably aapki sabse cutest photo 🧿. Ekdam bacchi si lag rahe ho, ekdam chhoti si, bacchi si cutuu. Ye dekh ke koi nahi bol sakta ki kitni tension leti hai ye insaan, par aise hi apni smile preserve rakho and aise gol matol se gaal 💗"
+      },
+      4: {
+        title: "Memory #4",
+        note: "Highlights se chura ke pic li hai uske liye sorry 🥲. Par saree me you look like ekdam alag si Anushka. Isiliye ab to meri ye wishlist me hai ki ek baar aapko zaroor dekhna hai saree me — if luck saath dega to, nahi dega to bhi me poori koshish karunga ki kahin bhi aa jaunga, aap bata dena agar kabhi saree pehen rahe ho to. Bahut desperate hoon aapko ek baar saree me dekhne ke liye."
+      },
+      5: {
+        title: "Memory #5",
+        note: "Ye wali bhi crop karke li hai, gareebi thi par man hai ki maanta nahi hai, dekhna to hai hi aapko saree me 🙃. Aise me aapko dekhne ke liye to insaan jaan vaar de. Nazar na lage meri Madam jii ko 💗"
+      },
+      6: {
+        title: "Memory #6",
+        note: "Isme bhi dekho apne aap ko — do December me, beech me kitna transform ho gaye ho. Wo bhi most of the blame aapko khud hi jaata hai, par nevertheless aap strong ban gaye ho; do December me, beech me you learned a lot and apna strongest version ban gaye ho."
+      },
+      7: {
+        title: "Memory #7",
+        note: "Is pic ke baare me to bolna hi nahi hai — jitna zyada me desperate tha aapko ek baar dekhne ke liye, utna hi zyada aapne hurt kiya tha mujhe, par theek hai, aap cute ho to aap kar sakte, me karta rahunga wait, jeevan bhar karna pada to bhi karta rahunga 🥺. Par nazar na lage, bahut cute and pyaare lag rahe is coat me."
+      },
+      8: {
+        title: "Memory #8",
+        note: "Is photo ko dekh ke accha se zyada gussa aata and daya bhi aati ki kya halat kardi thi placement ne meri pyaari si phool jaisi Madam jii ki, par nevertheless ab sorted ho to ab ekdam se khaane-peene pe dhyaan do and dobara se acche se ho jao."
+      },
+      9: {
+        title: "Memory #9",
+        note: "Ye aapki pyaari si bindi 💗💗. Aapne poocha tha traditionals ki definition, to ye bhi ekdam mere liye pinnacle of everything me aata; baaki aapki smile to hamesha hi acchi lagti, par in this pic ekdam hi cute si jaan jaisi lag rahe 🫶"
+      },
+      10: {
+        title: "Memory #10",
+        note: "I don't know isme aap baal alag hai hi ya mujhe alag lag rahe, par jaise bhi hai ekdam best 🫶"
+      },
+      11: {
+        title: "Memory #11",
+        note: "Ye din ka to me bolunga hi nahi — one of my biggest regrets of this year yahi hai ki whyyy me aapko us din nahi dekh paaya and mil paaya. Waise me to milne ko tayyar tha par aap busy the, par nevertheless, and uske baad bhi bahut wait karaya aapne mujh gareeb ko jise bas aapko dekh ke admire karna tha in pics ke liye 🥲🥲. Ye me hamesha yaad rakhunga and udaas rahunga 🥲"
+      },
+      12: {
+        title: "Memory #12",
+        note: "Bhaiya ko meri taraf se thanks bolna for this pic kyunki angle, frame, everything is top notch, plus sunset ke saath aapki pic 🫶🫶💗"
+      },
+      13: {
+        title: "Memory #13",
+        note: "For your reminder, aapne kaha tha acchi pics nahi hai and then ye bheji thi 😭😭. Aise jhooth mat bola karo, aisi pics ko insaan jeevan bhar yaad rakhe, and aap bolte ho ki acchi nahi hai — isiliye bolte hai dekhne wale kya jaane niharne ka maja, wo karo tab aapko samjhega."
+      }
+    };
+
+    const heroIntro = document.getElementById("heroIntro");
+    const tapHint = document.getElementById("tapHint");
+    let hintTimer;
+
+    function playIntro() {
+      clearTimeout(hintTimer);
+      tapHint.classList.remove("show");
+      heroIntro.classList.remove("fade-out");
+      setTimeout(() => heroIntro.classList.add("fade-out"), 2400);
+      hintTimer = setTimeout(() => tapHint.classList.add("show"), 5200);
+    }
+    playIntro();
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x0a0705, 0.018);
+
+    const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 220);
+    camera.position.set(0, 0, 26);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    document.body.appendChild(renderer.domElement);
+
+    const group = new THREE.Group();
+    scene.add(group);
+
+    const loader = new THREE.TextureLoader();
+    const geo = new THREE.PlaneGeometry(2.8, 3.4);
+    const meshes = [];
+    const totalTiles = 91;
+
+    for (let i = 0; i < totalTiles; i++) {
+      const photoIdx = (i % TOTAL_PHOTOS) + 1;
+      const src = `./photos/${photoIdx}.${EXT}`;
+      const tex = loader.load(src);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+
+      const angle = i * 2.39996;
+      const radius = 3.8 + (i % 7) * 2.2;
+      const z = -((i / totalTiles) * 58) + 10;
+
+      mesh.position.set(Math.cos(angle) * radius, Math.sin(angle) * radius * 0.9, z);
+      mesh.lookAt(0, 0, z + 12);
+      const entry = NOTES[photoIdx] || {
+        title: "Memory #" + photoIdx,
+        note: "Forever my Madam jii"
+      };
+      mesh.userData = {
+        src: src,
+        title: entry.title,
+        note: entry.note
+      };
+      group.add(mesh);
+      meshes.push(mesh);
+    }
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downPos = { x: 0, y: 0 };
+    let orbitMode = false;
+
+    const modal = document.getElementById("modal");
+    addEventListener("pointerdown", (e) => { downPos = { x: e.clientX, y: e.clientY }; });
+    addEventListener("pointerup", (e) => {
+      if (modal.classList.contains("open")) return;
+      if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 10) return;
+      pointer.x = (e.clientX / innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(meshes);
+      if (hits.length) {
+        const d = hits[0].object.userData;
+        document.getElementById("mImg").src = d.src;
+        document.getElementById("mTitle").textContent = d.title;
+        document.getElementById("mNote").textContent = d.note;
+        modal.classList.add("open");
+      }
+    });
+
+    document.getElementById("closeBtn").onclick = () => modal.classList.remove("open");
+    modal.onclick = (e) => { if (e.target === modal) modal.classList.remove("open"); };
+    document.getElementById("replayBtn").onclick = playIntro;
+    const modeBtn = document.getElementById("modeBtn");
+    modeBtn.onclick = () => {
+      orbitMode = !orbitMode;
+      modeBtn.textContent = orbitMode ? "Tunnel" : "Orbit";
+    };
+
+    addEventListener("resize", () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = clock.getDelta();
+      const t = clock.getElapsedTime();
+      if (orbitMode) {
+        group.rotation.y += dt * 0.22;
+        group.rotation.x = Math.sin(t * 0.35) * 0.12;
+      } else {
+        group.rotation.y = Math.sin(t * 0.25) * 0.2;
+        for (const m of meshes) {
+          m.position.z += dt * 4.4;
+          if (m.position.z > camera.position.z - 2) m.position.z -= 62;
+          m.lookAt(camera.position);
+        }
+      }
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
